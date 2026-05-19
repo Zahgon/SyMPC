@@ -23,13 +23,4 @@ class SMPCModule:
         Returns:
             True if the layers parameters are nearly equal or False if they are not
         """
-        if (layer1.bias is None) != (layer2.bias is None):
-            return False
-
-        if not torch.allclose(layer1.weight, layer2.weight, rtol=rtol, atol=atol):
-            return False
-
-        if not torch.allclose(layer1.bias, layer2.bias, rtol=rtol, atol=atol):
-            return False
-
-        return True
+        pass

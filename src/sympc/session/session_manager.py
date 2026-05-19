@@ -43,20 +43,7 @@ class SessionManager:
         Args:
             session (Session): Session to send.
         """
-        uuids: Dict[int, UUID] = {}
-        for rank, party in enumerate(session.parties):
-            # Assign a new rank before sending it to another party
-            session_party = session.copy()
-            session_party.rank = rank
-
-            # And a new uuid
-            session_party.uuid = uuid4()
-            uuids[rank] = session_party.uuid
-            session.session_ptrs.append(session_party.send(party))  # type: ignore
-
-        session.uuid = uuid4()
-        session.rank_to_uuid = uuids
-        SessionManager._setup_przs(session)
+        pass
 
     @staticmethod
     def _setup_przs(session: Session) -> None:
@@ -85,8 +72,4 @@ class SessionManager:
         Args:
             session (Session): Session involved in the communication.
         """
-        seeds = [secrets.randbits(32) for _ in range(session.nr_parties)]
-
-        for rank, remote_session in enumerate(session.session_ptrs):
-            next_rank = (rank + 1) % session.nr_parties
-            remote_session.init_generators(seeds[rank], seeds[next_rank])
+        pass

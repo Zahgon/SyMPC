@@ -44,14 +44,7 @@ def copy_additional_attributes(layer: torch.nn.modules, layer_name: str) -> Dict
     Returns:
         additional_attributes (Dict): sympc layer with additional attributes
     """
-    additional_attributes = {}
-
-    if layer_name in ADDITIONAL_ATTRIBUTES:
-
-        for arg in ADDITIONAL_ATTRIBUTES[layer_name]:
-            additional_attributes[arg] = getattr(layer, arg)
-
-    return additional_attributes
+    pass
 
 
 def share(_self, session: Session) -> sy.Module:
@@ -63,24 +56,7 @@ def share(_self, session: Session) -> sy.Module:
     Returns:
         Neural network module with the possibility to share remote state dictionary
     """
-    mpc_module = copy.copy(_self)
-
-    mpc_module._modules = OrderedDict()
-    mpc_module.torch_ref = sympc_module
-
-    for name, module in _self.modules.items():
-        state_dict = module.state_dict()
-        name_layer = type(module).__name__
-        if name_layer in SKIP_LAYERS_NAME:
-            mpc_module._modules[name] = module
-        else:
-            sympc_type_layer = MAP_TORCH_TO_SYMPC[name_layer]
-            sympc_layer = sympc_type_layer(session=session)
-            additional_attributes = copy_additional_attributes(module, name_layer)
-            sympc_layer.share_state_dict(state_dict, additional_attributes)
-            mpc_module._modules[name] = sympc_layer
-
-    return mpc_module
+    pass
 
 
 def reconstruct(_self) -> sy.Module:

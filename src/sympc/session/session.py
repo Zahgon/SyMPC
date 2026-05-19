@@ -274,33 +274,7 @@ class Session:
             Any: ShareTensor or ReplicatedSharedTensor
 
         """
-        from sympc.tensor import ReplicatedSharedTensor
-        from sympc.tensor import ShareTensor
-
-        if ring_size is None:
-            ring_size = self.ring_size
-        else:
-            ring_size = int(ring_size)  # 2**64 cannot be serialized.
-
-        share1, share2 = self._generate_random_share(shape, ring_size)
-
-        if self.protocol.share_class == ShareTensor:
-            # It has encoder_precision = 0 such that the value would not be encoded
-            share = ShareTensor(
-                data=share1,
-                session_uuid=self.uuid,
-                config=Config(encoder_precision=0),
-                ring_size=ring_size,
-            )
-        else:
-            share = ReplicatedSharedTensor(
-                shares=[share1, share2],
-                session_uuid=self.uuid,
-                config=Config(encoder_precision=0),
-                ring_size=ring_size,
-            )
-
-        return share
+        pass
 
     def init_generators(self, seed_current: int, seed_next: int) -> None:
         """Initialize the generators - that are used for Pseudo Random Zero Shares.
@@ -309,9 +283,7 @@ class Session:
             seed_current (int): the seed for our party
             seed_next (int): thee seed for the next party
         """
-        generator_current = get_new_generator(seed_current)
-        generator_next = get_new_generator(seed_next)
-        self.przs_generators = [generator_current, generator_next]
+        pass
 
     def __eq__(self, other: Any) -> bool:
         """Check if "self" is equal with another object given a set of attributes to compare.

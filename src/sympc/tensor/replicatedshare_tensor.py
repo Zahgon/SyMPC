@@ -114,7 +114,7 @@ class ReplicatedSharedTensor(metaclass=SyMPCTensor):
             encoded_data (torch.Tensor): Decoded values
 
         """
-        return self.fp_encoder.encode(data)
+        pass
 
     def decode(self) -> List[torch.Tensor]:
         """Decode via FixedPointEncoder.
@@ -178,12 +178,7 @@ class ReplicatedSharedTensor(metaclass=SyMPCTensor):
         Raises:
             ValueError : If either of the tensors datatype is not torch.uint8
         """
-        if x.dtype != torch.uint8 or y.dtype != torch.uint8:
-            raise ValueError(
-                f"Both tensors x:{x.dtype} y:{y.dtype} should be of torch.uint8 dtype"
-            )
-
-        return (x + y) % PRIME_NUMBER
+        pass
 
     @staticmethod
     def submodprime(x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
@@ -199,18 +194,7 @@ class ReplicatedSharedTensor(metaclass=SyMPCTensor):
         Raises:
             ValueError : If either of the tensors datatype is not torch.uint8
         """
-        if x.dtype != torch.uint8 or y.dtype != torch.uint8:
-            raise ValueError(
-                f"Both tensors x:{x.dtype} y:{y.dtype} should be of torch.uint8 dtype"
-            )
-
-        # Typecasting is done, as underflow returns a positive number,as it is unsigned.
-        x = x.to(torch.int8)
-        y = y.to(torch.int8)
-
-        result = (x - y) % PRIME_NUMBER
-
-        return result.to(torch.uint8)
+        pass
 
     @staticmethod
     def mulmodprime(x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
@@ -226,18 +210,7 @@ class ReplicatedSharedTensor(metaclass=SyMPCTensor):
         Raises:
             ValueError : If either of the tensors datatype is not torch.uint8
         """
-        if x.dtype != torch.uint8 or y.dtype != torch.uint8:
-            raise ValueError(
-                f"Both tensors x:{x.dtype} y:{y.dtype} should be of torch.uint8 dtype"
-            )
-
-        # We typecast as multiplication result in 2n bits ,which causes overflow.
-        x = x.to(torch.int16)
-        y = y.to(torch.int16)
-
-        result = (x * y) % PRIME_NUMBER
-
-        return result.to(torch.uint8)
+        pass
 
     @staticmethod
     def get_op(ring_size: int, op_str: str) -> Callable[..., Any]:
@@ -424,7 +397,7 @@ class ReplicatedSharedTensor(metaclass=SyMPCTensor):
         Returns:
             ReplicatedSharedTensor: Result of the operation.
         """
-        return self.__apply_op(y, "add")
+        pass
 
     def sub(
         self, y: Union[int, float, torch.Tensor, "ReplicatedSharedTensor"]
@@ -437,7 +410,7 @@ class ReplicatedSharedTensor(metaclass=SyMPCTensor):
         Returns:
             ReplicatedSharedTensor: Result of the operation.
         """
-        return self.__apply_op(y, "sub")
+        pass
 
     def rsub(
         self, y: Union[int, float, torch.Tensor, "ReplicatedSharedTensor"]
@@ -450,7 +423,7 @@ class ReplicatedSharedTensor(metaclass=SyMPCTensor):
         Returns:
             ReplicatedSharedTensor: Result of the operation.
         """
-        return self.__apply_op(y, "sub")
+        pass
 
     def mul(
         self, y: Union[int, float, torch.Tensor, "ReplicatedSharedTensor"]
@@ -568,20 +541,7 @@ class ReplicatedSharedTensor(metaclass=SyMPCTensor):
             ValueError: If y is not an integer.
             ValueError : If invalid shift value is provided.
         """
-        if not isinstance(y, int):
-            raise ValueError("Right Shift works only with integers!")
-
-        ring_bits = get_nr_bits(self.ring_size)
-        if y < 0 or y > ring_bits - 1:
-            raise ValueError(
-                f"Invalid value for right shift: {y}, must be in range:[0,{ring_bits-1}]"
-            )
-
-        res = ReplicatedSharedTensor(
-            session_uuid=self.session_uuid, config=self.config, ring_size=self.ring_size
-        )
-        res.shares = [share >> y for share in self.shares]
-        return res
+        pass
 
     def bit_extraction(self, pos: int = 0) -> "ReplicatedSharedTensor":
         """Extracts the bit at the specified position.
@@ -595,22 +555,7 @@ class ReplicatedSharedTensor(metaclass=SyMPCTensor):
         Raises:
             ValueError: If invalid position is provided.
         """
-        ring_bits = get_nr_bits(self.ring_size)
-        if pos < 0 or pos > ring_bits - 1:
-            raise ValueError(
-                f"Invalid position for bit_extraction: {pos}, must be in range:[0,{ring_bits-1}]"
-            )
-        shares = []
-        # logical shift
-        bit_mask = torch.ones(self.shares[0].shape, dtype=self.shares[0].dtype) << pos
-        shares = [share & bit_mask for share in self.shares]
-        rst = ReplicatedSharedTensor(
-            shares=shares,
-            session_uuid=self.session_uuid,
-            config=Config(encoder_base=1, encoder_precision=0),
-            ring_size=2,
-        )
-        return rst
+        pass
 
     def rmatmul(self, y):
         """Apply the "rmatmul" operation between "y" and "self".
@@ -637,12 +582,7 @@ class ReplicatedSharedTensor(metaclass=SyMPCTensor):
         Raises:
             ValueError : If ring size is invalid.
         """
-        if self.ring_size == 2:
-            return self + y
-        elif self.ring_size in RING_SIZE_TO_TYPE:
-            return self + y - (self * y * 2)
-        else:
-            raise ValueError(f"The ring_size {self.ring_size} is not supported.")
+        pass
 
     def lt(self, y):
         """Lower than operator.
@@ -677,19 +617,7 @@ class ReplicatedSharedTensor(metaclass=SyMPCTensor):
         Returns:
             bool: True if equal False if not.
         """
-        if not (torch.cat(self.shares) == torch.cat(y.shares)).all():
-            return False
-
-        if self.config != y.config:
-            return False
-
-        if self.session_uuid and y.session_uuid and self.session_uuid != y.session_uuid:
-            return False
-
-        if self.ring_size != y.ring_size:
-            return False
-
-        return True
+        pass
 
     def __getitem__(self, key: int) -> torch.Tensor:
         """Allows to subset shares.
@@ -753,12 +681,7 @@ class ReplicatedSharedTensor(metaclass=SyMPCTensor):
         Returns:
             ReplicatedSharedTensor : The ReplicatedSharedTensor in local.
         """
-        if not ispointer(share_ptr):
-            return share_ptr
-        elif not islocal(share_ptr):
-            share_ptr.request(block=True)
-        res = share_ptr.get_copy()
-        return res
+        pass
 
     @staticmethod
     def __reconstruct_semi_honest(
@@ -976,32 +899,7 @@ class ReplicatedSharedTensor(metaclass=SyMPCTensor):
         Returns:
             A hooked property
         """
-
-        def property_new_rs_tensor_getter(_self: "ReplicatedSharedTensor") -> Any:
-            shares = []
-
-            for share in _self.shares:
-                tensor = getattr(share, property_name)
-                shares.append(tensor)
-
-            res = ReplicatedSharedTensor(
-                session_uuid=_self.session_uuid,
-                config=_self.config,
-                ring_size=_self.ring_size,
-            )
-            res.shares = shares
-            return res
-
-        def property_getter(_self: "ReplicatedSharedTensor") -> Any:
-            prop = getattr(_self.shares[0], property_name)
-            return prop
-
-        if property_name in PROPERTIES_NEW_RS_TENSOR:
-            res = property(property_new_rs_tensor_getter, None)
-        else:
-            res = property(property_getter, None)
-
-        return res
+        pass
 
     @staticmethod
     def hook_method(method_name: str) -> Callable[..., Any]:
@@ -1020,36 +918,7 @@ class ReplicatedSharedTensor(metaclass=SyMPCTensor):
             A hooked method
 
         """
-
-        def method_new_rs_tensor(
-            _self: "ReplicatedSharedTensor", *args: List[Any], **kwargs: Dict[Any, Any]
-        ) -> Any:
-            shares = []
-            for share in _self.shares:
-                tensor = getattr(share, method_name)(*args, **kwargs)
-                shares.append(tensor)
-
-            res = ReplicatedSharedTensor(
-                session_uuid=_self.session_uuid,
-                config=_self.config,
-                ring_size=_self.ring_size,
-            )
-            res.shares = shares
-            return res
-
-        def method(
-            _self: "ReplicatedSharedTensor", *args: List[Any], **kwargs: Dict[Any, Any]
-        ) -> Any:
-            method = getattr(_self.shares[0], method_name)
-            res = method(*args, **kwargs)
-            return res
-
-        if method_name in METHODS_NEW_RS_TENSOR:
-            res = method_new_rs_tensor
-        else:
-            res = method
-
-        return res
+        pass
 
     __add__ = add
     __radd__ = add

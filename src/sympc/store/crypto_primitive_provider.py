@@ -101,13 +101,12 @@ class CryptoPrimitiveProvider:
         Returns:
             str: CryptoProvider
         """
-        res = f"Providers: {list(CryptoPrimitiveProvider._func_providers.keys())}\n"
-        return res
+        pass
 
     @staticmethod
     def start_logging() -> None:
         """Sets the variable to True to start primitive logging."""
-        CryptoPrimitiveProvider._LOGGING = True
+        pass
 
     @staticmethod
     def stop_logging(generate_file: bool = False):
@@ -119,14 +118,7 @@ class CryptoPrimitiveProvider:
         Returns:
             json: returns the json object containing ops details.
         """
-        CryptoPrimitiveProvider._LOGGING = False
-        log = CryptoPrimitiveProvider._ops_list.copy()
-        CryptoPrimitiveProvider._ops_list.clear()
-
-        if generate_file:
-            with open(CryptoPrimitiveProvider._FILENAME, "w") as f:
-                f.write(json.dumps(log))
-        return dict(log)
+        pass
 
     @staticmethod
     def generate_primitive_from_dict(
@@ -141,14 +133,4 @@ class CryptoPrimitiveProvider:
         Raises:
             ValueError: If primitive_log is None.
         """
-        if primitive_log is None:
-            raise ValueError("The provided log is cannot be None")
-
-        for op_str, args in primitive_log.items():
-            for (p_kwargs, g_kwargs) in args:
-                CryptoPrimitiveProvider.generate_primitives(
-                    op_str=op_str,
-                    session=session,
-                    g_kwargs=g_kwargs,
-                    p_kwargs=p_kwargs,
-                )
+        pass

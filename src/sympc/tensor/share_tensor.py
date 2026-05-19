@@ -129,8 +129,6 @@ class ShareTensor(metaclass=SyMPCTensor):
             tensor_type = get_type_from_ring(ring_size)
             self.tensor = self._encode(data).to(tensor_type)
 
-    def _encode(self, data):
-        return self.fp_encoder.encode(data)
 
     def decode(self):
         """Decode via FixedPrecisionEncoder.
@@ -220,9 +218,7 @@ class ShareTensor(metaclass=SyMPCTensor):
         Returns:
             ShareTensor. Result of the operation.
         """
-        y_share = ShareTensor.sanity_checks(self, y, "add")
-        res = self.apply_function(y_share, "add")
-        return res
+        pass
 
     def sub(self, y: Union[int, float, torch.Tensor, "ShareTensor"]) -> "ShareTensor":
         """Apply the "sub" operation between "self" and "y".
@@ -233,9 +229,7 @@ class ShareTensor(metaclass=SyMPCTensor):
         Returns:
             ShareTensor. Result of the operation.
         """
-        y_share = ShareTensor.sanity_checks(self, y, "sub")
-        res = self.apply_function(y_share, "sub")
-        return res
+        pass
 
     def rsub(self, y: Union[int, float, torch.Tensor, "ShareTensor"]) -> "ShareTensor":
         """Apply the "sub" operation between "y" and "self".
@@ -246,9 +240,7 @@ class ShareTensor(metaclass=SyMPCTensor):
         Returns:
             ShareTensor. Result of the operation.
         """
-        y_share = ShareTensor.sanity_checks(self, y, "sub")
-        res = y_share.apply_function(self, "sub")
-        return res
+        pass
 
     def mul(self, y: Union[int, float, torch.Tensor, "ShareTensor"]) -> "ShareTensor":
         """Apply the "mul" operation between "self" and "y".
@@ -279,8 +271,7 @@ class ShareTensor(metaclass=SyMPCTensor):
         Returns:
             ShareTensor: Result of the operation.
         """
-        res = self.apply_function(y, "xor")
-        return res
+        pass
 
     def matmul(
         self, y: Union[int, float, torch.Tensor, "ShareTensor"]
@@ -313,8 +304,7 @@ class ShareTensor(metaclass=SyMPCTensor):
         Returns:
             ShareTensor. Result of the operation.
         """
-        y = ShareTensor.sanity_checks(self, y, "matmul")
-        return y.matmul(self)
+        pass
 
     def div(self, y: Union[int, float, torch.Tensor, "ShareTensor"]) -> "ShareTensor":
         """Apply the "div" operation between "self" and "y".
@@ -328,13 +318,7 @@ class ShareTensor(metaclass=SyMPCTensor):
         Raises:
             ValueError: If y is not an integer or LongTensor.
         """
-        if not isinstance(y, (int, torch.LongTensor)):
-            raise ValueError("Div works (for the moment) only with integers!")
-
-        res = ShareTensor(session_uuid=self.session_uuid, config=self.config)
-        # res = self.apply_function(y, "floordiv")
-        res.tensor = self.tensor // y
-        return res
+        pass
 
     def __gt__(self, y: Union["ShareTensor", torch.Tensor, int]) -> bool:
         """Greater than operator.
@@ -430,23 +414,7 @@ class ShareTensor(metaclass=SyMPCTensor):
         Returns:
             A hooked property
         """
-
-        def property_new_share_tensor_getter(_self: "ShareTensor") -> Any:
-            tensor = getattr(_self.tensor, property_name)
-            res = ShareTensor(session_uuid=_self.session_uuid, config=_self.config)
-            res.tensor = tensor
-            return res
-
-        def property_getter(_self: "ShareTensor") -> Any:
-            prop = getattr(_self.tensor, property_name)
-            return prop
-
-        if property_name in PROPERTIES_NEW_SHARE_TENSOR:
-            res = property(property_new_share_tensor_getter, None)
-        else:
-            res = property(property_getter, None)
-
-        return res
+        pass
 
     @staticmethod
     def hook_method(method_name: str) -> Callable[..., Any]:
@@ -464,29 +432,7 @@ class ShareTensor(metaclass=SyMPCTensor):
         Returns:
             A hooked method
         """
-
-        def method_new_share_tensor(
-            _self: "ShareTensor", *args: List[Any], **kwargs: Dict[Any, Any]
-        ) -> Any:
-            method = getattr(_self.tensor, method_name)
-            tensor = method(*args, **kwargs)
-            res = ShareTensor(session_uuid=_self.session_uuid, config=_self.config)
-            res.tensor = tensor
-            return res
-
-        def method(
-            _self: "ShareTensor", *args: List[Any], **kwargs: Dict[Any, Any]
-        ) -> Any:
-            method = getattr(_self.tensor, method_name)
-            res = method(*args, **kwargs)
-            return res
-
-        if method_name in METHODS_NEW_SHARE_TENSOR:
-            res = method_new_share_tensor
-        else:
-            res = method
-
-        return res
+        pass
 
     @staticmethod
     def reconstruct(
@@ -516,13 +462,7 @@ class ShareTensor(metaclass=SyMPCTensor):
                 ShareTensor. The ShareTensor in local.
 
             """
-            if not ispointer(share_ptr):
-                return share_ptr
-            if not islocal(share_ptr):
-                share_ptr.request(block=True)
-
-            res = share_ptr.get_copy()
-            return res
+            pass
 
         request = _request_and_get
         request_wrap = parallel_execution(request)

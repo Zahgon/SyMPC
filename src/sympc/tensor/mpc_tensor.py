@@ -63,10 +63,7 @@ def wrapper_getattribute(func: Callable[..., Any]) -> Callable[..., Any]:
         Returns:
             The result of applying the function with args and kwargs.
         """
-        _self, *new_args = args
-        f = getattr(_self, func.__name__)
-        res = f(*new_args, **kwargs)
-        return res
+        pass
 
     return wrapper_func
 
@@ -318,43 +315,7 @@ class MPCTensor(metaclass=SyMPCTensor):
                 | [FixedPointEncoder]: precision: 4, base: 3
                 | Data: tensor([-14933121.])]
         """
-        if isinstance(secret, (torch.Tensor, float, int)):
-            # if secret is not a ShareTensor, a new instance is created
-            secret = ShareTensor(secret, config=config)
-        else:
-            config = secret.config
-
-        if not isinstance(secret, ShareTensor):
-            raise ValueError(
-                "Secret should be a ShareTensor, torchTensor, float or int."
-            )
-
-        op = operator.sub
-        shape = secret.shape
-
-        random_shares = []
-        generator = csprng.create_random_device_generator()
-
-        for _ in range(nr_parties - 1):
-            rand_value = torch.empty(size=shape, dtype=tensor_type).random_(
-                generator=generator
-            )
-            share = ShareTensor(data=rand_value, config=config)
-            share.tensor = rand_value
-
-            random_shares.append(share)
-
-        shares = []
-        for i in range(nr_parties):
-            if i == 0:
-                share = random_shares[i]
-            elif i < nr_parties - 1:
-                share = op(random_shares[i], random_shares[i - 1])
-            else:
-                share = op(secret, random_shares[i - 1])
-
-            shares.append(share)
-        return shares
+        pass
 
     def reconstruct(
         self, decode: bool = True, get_shares: bool = False
@@ -412,7 +373,7 @@ class MPCTensor(metaclass=SyMPCTensor):
         Returns:
             MPCTensor. Result of the operation.
         """
-        return self.__apply_op(y, "add")
+        pass
 
     def isub(self, y: Union["MPCTensor", torch.Tensor, float, int]) -> "MPCTensor":
         """Apply the "isub" operation between "self" and "y".
@@ -423,9 +384,7 @@ class MPCTensor(metaclass=SyMPCTensor):
         Returns:
             MPCTensor. Result of the operation.
         """
-        res = self.__apply_op(y, "sub")
-        self.share_ptrs = res.share_ptrs
-        return self
+        pass
 
     def sub(self, y: Union["MPCTensor", torch.Tensor, float, int]) -> "MPCTensor":
         """Apply the "sub" operation between "self" and "y".
@@ -436,7 +395,7 @@ class MPCTensor(metaclass=SyMPCTensor):
         Returns:
             MPCTensor. Result of the operation.
         """
-        return self.__apply_op(y, "sub")
+        pass
 
     def rsub(self, y: Union[torch.Tensor, float, int]) -> "MPCTensor":
         """Apply the "sub" operation between "y" and "self".
@@ -447,7 +406,7 @@ class MPCTensor(metaclass=SyMPCTensor):
         Returns:
             MPCTensor. Result of the operation.
         """
-        return self.__apply_op(y, "sub") * -1
+        pass
 
     def mul(self, y: Union["MPCTensor", torch.Tensor, float, int]) -> "MPCTensor":
         """Apply the "mul" operation between "self" and "y".
@@ -532,22 +491,7 @@ class MPCTensor(metaclass=SyMPCTensor):
         Returns:
             MPCTensor. Result of the operation.
         """
-        kwargs = {
-            "bias": bias,
-            "stride": stride,
-            "padding": padding,
-            "dilation": dilation,
-            "groups": groups,
-        }
-
-        bias = kwargs.pop("bias", None)
-
-        convolution = self.__apply_op(weight, "conv_transpose2d", kwargs_=kwargs)
-
-        if bias:
-            return convolution + bias.unsqueeze(1).unsqueeze(1)
-        else:
-            return convolution
+        pass
 
     def rmatmul(self, y: torch.Tensor) -> "MPCTensor":
         """Apply the "rmatmul" operation between "y" and "self".
@@ -558,23 +502,7 @@ class MPCTensor(metaclass=SyMPCTensor):
         Returns:
             MPCTensor. Result of the operation.
         """
-        op = getattr(operator, "matmul")
-        shares = [op(y, share) for share in self.share_ptrs]
-
-        if isinstance(y, (float, int)):
-            y_shape = (1,)
-        else:
-            y_shape = y.shape
-
-        result = MPCTensor(shares=shares, session=self.session)
-        result.shape = MPCTensor._get_shape("matmul", y_shape, self.shape)
-
-        scale = (
-            self.session.config.encoder_base ** self.session.config.encoder_precision
-        )
-        result = result.truediv(scale)
-
-        return result
+        pass
 
     def rtruediv(self, y: Union[torch.Tensor, float, int]) -> "MPCTensor":
         """Apply recriprocal of MPCTensor.
@@ -585,8 +513,7 @@ class MPCTensor(metaclass=SyMPCTensor):
         Returns:
             MPCTensor: Result of the operation.
         """
-        reciprocal = APPROXIMATIONS["reciprocal"]
-        return reciprocal(self) * y
+        pass
 
     def truediv(self, y: Union["MPCTensor", torch.Tensor, float, int]) -> "MPCTensor":
         """Apply the "div" operation between "self" and "y".
@@ -935,42 +862,7 @@ class MPCTensor(metaclass=SyMPCTensor):
             ValueError: if there is no gradient function recorded for a node that needs to compute
                    the gradient
         """
-        if not self.requires_grad:
-            return
-
-        self.session.autograd_active = False
-
-        if gradient is None:
-            if len(self.shape) not in {0, 1}:
-                raise ValueError("Need to provide gradient if not scalar!")
-            gradient = MPCTensor(secret=torch.ones(self.shape), session=self.session)
-
-        if self.grad is None:
-            self.grad = gradient
-        else:
-            self.grad = self.grad + gradient
-
-        if len(self.parents) == 0:
-            # We can not propagate from this node {self} because it does not have parents
-            return
-
-        self.nr_out_edges -= 1
-        if self.nr_out_edges > 0:
-            # For the moment we presume all parents are differentiable
-            print("We will visit this node when all the parents returned the gradients")
-            return
-
-        if self.grad_fn is None:
-            raise ValueError(f"Do not know how to propagate {self}")
-
-        grad = self.grad_fn.backward(self.ctx, self.grad)
-        if not isinstance(grad, (list, tuple)):
-            grad = (grad,)
-
-        for idx, parent in enumerate(self.parents):
-            parent.backward(gradient=grad[idx])
-
-        self.session.autograd_active = True
+        pass
 
     @staticmethod
     def __check_or_convert(value, session) -> "MPCTensor":
@@ -995,28 +887,7 @@ class MPCTensor(metaclass=SyMPCTensor):
         Returns:
             A hooked property
         """
-
-        def property_all_share_getter(_self: "MPCTensor") -> "MPCTensor":
-            shares = []
-
-            for share in _self.share_ptrs:
-                prop = getattr(share, property_name)
-                shares.append(prop)
-
-            new_shape = getattr(torch.empty(_self.shape), property_name).shape
-            res = MPCTensor(shares=shares, shape=new_shape, session=_self.session)
-            return res
-
-        def property_share_getter(_self: "MPCTensor") -> Any:
-            prop = getattr(_self.share_ptrs[0], property_name)
-            return prop
-
-        if property_name in PROPERTIES_FORWARD_ALL_SHARES:
-            res = property(property_all_share_getter, None)
-        else:
-            res = property(property_share_getter, None)
-
-        return res
+        pass
 
     @staticmethod
     def hook_method(method_name: str) -> Callable[..., Any]:
@@ -1034,37 +905,7 @@ class MPCTensor(metaclass=SyMPCTensor):
         Returns:
             A hooked method
         """
-
-        def method_all_shares(
-            _self: "MPCTensor", *args: List[Any], **kwargs: Dict[Any, Any]
-        ) -> Any:
-            shares = []
-
-            for share in _self.share_ptrs:
-                method = getattr(share, method_name)
-                new_share = method(*args, **kwargs)
-                shares.append(new_share)
-
-                dummy_res = getattr(torch.empty(_self.shape), method_name)(
-                    *args, **kwargs
-                )
-                new_shape = dummy_res.shape
-            res = MPCTensor(shares=shares, shape=new_shape, session=_self.session)
-            return res
-
-        def method_share(
-            _self: "MPCTensor", *args: List[Any], **kwargs: Dict[Any, Any]
-        ) -> Any:
-            method = getattr(_self.share_ptrs[0], method_name)
-            res = method(*args, **kwargs)
-            return res
-
-        if method_name in METHODS_FORWARD_ALL_SHARES:
-            res = method_all_shares
-        else:
-            res = method_share
-
-        return res
+        pass
 
     def le(self, other: "MPCTensor") -> "MPCTensor":
         """Lower or equal operator.
@@ -1088,9 +929,7 @@ class MPCTensor(metaclass=SyMPCTensor):
         Returns:
             MPCTensor: Result of the comparison.
         """
-        protocol = self.session.get_protocol()
-        other = self.__check_or_convert(other, self.session)
-        return protocol.le(other, self)
+        pass
 
     def lt(self, other: "MPCTensor") -> "MPCTensor":
         """Lower than operator.
@@ -1101,14 +940,7 @@ class MPCTensor(metaclass=SyMPCTensor):
         Returns:
             MPCTensor: Result of the comparison.
         """
-        protocol = self.session.get_protocol()
-        other = self.__check_or_convert(other, self.session)
-        fp_encoder = FixedPointEncoder(
-            base=self.session.config.encoder_base,
-            precision=self.session.config.encoder_precision,
-        )
-        one = fp_encoder.decode(1)
-        return protocol.le(self + one, other)
+        pass
 
     def gt(self, other: "MPCTensor") -> "MPCTensor":
         """Greater than operator.
@@ -1138,9 +970,7 @@ class MPCTensor(metaclass=SyMPCTensor):
         Returns:
             MPCTensor: Result of the comparison.
         """
-        protocol = self.session.get_protocol()
-        other = self.__check_or_convert(other, self.session)
-        return protocol.eq(self, other)
+        pass
 
     def ne(self, other: "MPCTensor") -> "MPCTensor":
         """Not equal operator.
@@ -1151,8 +981,7 @@ class MPCTensor(metaclass=SyMPCTensor):
         Returns:
             MPCTensor: Result of the comparison.
         """
-        other = self.__check_or_convert(other, self.session)
-        return 1 - self.eq(other)
+        pass
 
     def xor(self, y: Union["MPCTensor", torch.Tensor, int]) -> "MPCTensor":
         """XOR operator.
@@ -1163,7 +992,7 @@ class MPCTensor(metaclass=SyMPCTensor):
         Returns:
             MPCTensor: Result of the xor.
         """
-        return self.__apply_op(y, "xor")
+        pass
 
     __add__ = wrapper_getattribute(add)
     __radd__ = wrapper_getattribute(add)
@@ -1189,31 +1018,6 @@ class MPCTensor(metaclass=SyMPCTensor):
 PARTIES_TO_SESSION: Dict[Any, Session] = {}
 
 
-def share(_self, **kwargs: Dict[Any, Any]) -> MPCTensor:  # noqa
-    session = None
-
-    if "parties" not in kwargs and "session" not in kwargs:
-        raise ValueError("Parties or Session should be provided as a kwarg")
-
-    if "session" not in kwargs:
-        parties = frozenset({client.id for client in kwargs["parties"]})
-
-        if parties not in PARTIES_TO_SESSION:
-            from sympc.session import SessionManager
-
-            session = Session(kwargs["parties"])
-            PARTIES_TO_SESSION[parties] = session
-            SessionManager.setup_mpc(session)
-
-            for key, val in kwargs.items():
-                setattr(session, key, val)
-        else:
-            session = PARTIES_TO_SESSION[parties]
-
-        kwargs.pop("parties")
-        kwargs["session"] = session
-
-    return MPCTensor(secret=_self, **kwargs)
 
 
 METHODS_TO_ADD = [share]

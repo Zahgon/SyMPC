@@ -71,8 +71,7 @@ class Linear(SMPCModule):
         Yields:
             Each parameter of the module
         """
-        for param in self._parameters.values():
-            yield param
+        pass
 
     def share_state_dict(
         self,
@@ -85,32 +84,7 @@ class Linear(SMPCModule):
             state_dict (Dict[str, Any]): the state dict that would be shared
             additional_attributes (Dict[str, Any]): Attributes apart from weights.
         """
-        bias = None
-        if ispointer(state_dict):
-            weight = state_dict["weight"].resolve_pointer_type()
-            if "bias" in weight.client.python.List(state_dict).get():
-                bias = state_dict["bias"].resolve_pointer_type()
-            shape = weight.client.python.Tuple(weight.shape)
-            shape = shape.get()
-        else:
-            weight = state_dict["weight"]
-            bias = state_dict.get("bias")
-            shape = state_dict["weight"].shape
-
-        self.out_features, self.in_features = shape
-        self.weight = MPCTensor(
-            secret=weight, session=self.session, shape=shape, requires_grad=True
-        )
-        self._parameters = OrderedDict({"weight": self.weight})
-
-        if bias is not None:
-            self.bias = MPCTensor(
-                secret=bias,
-                session=self.session,
-                shape=(self.out_features,),
-                requires_grad=True,
-            )
-            self._parameters["bias"] = self.bias
+        pass
 
     def reconstruct_state_dict(self) -> Dict[str, Any]:
         """Reconstruct the shared state dict.

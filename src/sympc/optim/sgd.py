@@ -23,18 +23,8 @@ class SGD:
 
     def step(self):
         """Perform one step of gradient descent."""
-        MPCTensor.AUTOGRAD_IS_ON = False
-        for param in self._parameters:
-            grad = param.grad
-
-            # We need to use inplace operations such that we
-            # also update the parameters from the "model"
-            # Doing:
-            # param -= grad * self._lr would return a new MPCTensor
-            param.isub(grad * self._lr)
-        MPCTensor.AUTOGRAD_IS_ON = True
+        pass
 
     def zero_grad(self):
         """Set the gradients from the parameters to to zero/None."""
-        for param in self._parameters:
-            param.grad = None
+        pass

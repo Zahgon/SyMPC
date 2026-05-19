@@ -36,19 +36,7 @@ def _reverse_broadcast(x: MPCTensor, wanted_shape: Tuple[int, ...]) -> MPCTensor
     Returns:
         An MPCTensor with the wanted shape
     """
-    res = x
-
-    # We know that the "ending" dimensions should match, so we look at how many
-    # of the "leading" dimensions do not match
-    if len(wanted_shape) < len(x.shape):
-        range_dim = list(range(len(x.shape) - len(wanted_shape)))
-        res = res.sum(range_dim)
-
-    for dim in range(len(res.shape)):
-        if wanted_shape[dim] == 1 and res.shape[dim] > 1:
-            res = res.sum(dim, keepdim=True)
-
-    return res
+    pass
 
 
 class GradFunc(ABC):
@@ -116,8 +104,7 @@ class GradT(GradFunc):
         Returns:
             res_grad (MPCTensor): The gradients passed to the parent node
         """
-        res_grad = grad.t()
-        return res_grad
+        pass
 
 
 class GradAdd(GradFunc):
@@ -154,12 +141,7 @@ class GradAdd(GradFunc):
         Returns:
             (x_grad, y_grad) (Tuple[MPCTensor]): The gradients passed to the parent node
         """
-        x_shape, y_shape = ctx["x_shape"], ctx["y_shape"]
-
-        x_grad = _reverse_broadcast(grad, x_shape)
-        y_grad = _reverse_broadcast(grad, y_shape)
-
-        return x_grad, y_grad
+        pass
 
 
 class GradSum(GradFunc):
@@ -194,10 +176,7 @@ class GradSum(GradFunc):
         Returns:
             res_grad (MPCTensor): The gradients passed to the parent node
         """
-        x_shape = ctx["x_shape"]
-
-        res_grad = grad * torch.ones(size=x_shape)
-        return res_grad
+        pass
 
 
 class GradSigmoid(GradFunc):
@@ -229,9 +208,7 @@ class GradSigmoid(GradFunc):
         Returns:
             res_grad (MPCTensor): The gradient passed to the parent node
         """
-        probs = ctx["probabilities"]
-        res_grad = grad * probs * (1 - probs)
-        return res_grad
+        pass
 
 
 class GradSub(GradFunc):
@@ -268,11 +245,7 @@ class GradSub(GradFunc):
         Returns:
             (x_grad, y_grad) (Tuple[MPCTensor]): The gradients passed to the X and Y nodes.
         """
-        x_shape, y_shape = ctx["x_shape"], ctx["y_shape"]
-
-        x_grad = _reverse_broadcast(grad, x_shape)
-        y_grad = _reverse_broadcast(grad, y_shape)
-        return x_grad, -1 * y_grad
+        pass
 
 
 class GradMul(GradFunc):
@@ -308,11 +281,7 @@ class GradMul(GradFunc):
         Returns:
             (x_grad, y_grad) (Tuple[MPCTensor]): The gradients passed to the X and Y nodes.
         """
-        x, y = ctx["x"], ctx["y"]
-
-        x_grad = _reverse_broadcast(grad * y, x.shape)
-        y_grad = _reverse_broadcast(grad * x, y.shape)
-        return x_grad, y_grad
+        pass
 
 
 class GradPow(GradFunc):
@@ -353,9 +322,7 @@ class GradPow(GradFunc):
         Returns:
             (x_grad, y_grad) (Tuple[MPCTensor]): The gradients passed to the X and Y nodes.
         """
-        x, y = ctx["x"], ctx["y"]
-
-        return x ** (y - 1) * y * grad
+        pass
 
 
 class GradDiv(GradFunc):
@@ -392,12 +359,7 @@ class GradDiv(GradFunc):
         Returns:
             (x_grad, y_grad) (Tuple[MPCTensor]): The gradients passed to the X and Y nodes.
         """
-        y = ctx["y"]
-
-        grad_x = grad / y
-        grad_y = (-1) * (grad_x * ctx["result"])
-
-        return grad_x, grad_y
+        pass
 
 
 class GradMatMul(GradFunc):
@@ -433,28 +395,7 @@ class GradMatMul(GradFunc):
         Raises:
             ValueError: if gradient shape does not match X and Y shape
         """
-        x, y = ctx["x"], ctx["y"]
-
-        x_grad = grad.clone()
-        y_grad = grad.clone()
-
-        if len(x.shape) < 2:
-            x = x.unsqueeze(0)
-            x_grad = x_grad.unsqueeze(0)
-
-        if len(y.shape) < 2:
-            y = y.unsqueeze(1)
-            y_grad = y_grad.unsqueeze(1)
-
-        x_grad = x_grad @ y.t()
-        y_grad = x.t() @ y_grad
-
-        if x.shape != x_grad.shape or y.shape != y_grad.shape:
-            raise ValueError(
-                "The gradient shape and the shape of X and Y should be the same!"
-            )
-
-        return x_grad, y_grad
+        pass
 
 
 class GradFlatten(GradFunc):
@@ -489,8 +430,7 @@ class GradFlatten(GradFunc):
         Returns:
             grad (MPCTensor): The gradients passed to the X node.
         """
-        shape = tuple(ctx["x_shape"])
-        return grad.reshape(shape)
+        pass
 
 
 class GradConv2d(GradFunc):
@@ -543,68 +483,7 @@ class GradConv2d(GradFunc):
             (input_grad, weight_grad) (Tuple[MPCTensor, MPCTensor]): The gradients passed
             to the input and kernal nodes.
         """
-        x = ctx["x"]
-        weight = ctx["weight"]
-        stride = ctx["stride"]
-        padding = ctx["padding"]
-        dilation = ctx["dilation"]
-        groups = ctx["groups"]
-        weight_size = (weight.shape[2], weight.shape[3])
-        in_channels = x.shape[1]
-        out_channels = grad.shape[1]
-        min_batch = x.shape[0]
-
-        output_padding = torch.nn.grad._grad_input_padding(
-            grad_output=torch.empty(grad.shape),
-            input_size=x.shape,
-            stride=(stride, stride),
-            padding=(padding, padding),
-            kernel_size=weight_size,
-            dilation=(dilation, dilation),
-        )
-
-        input_grad = grad.conv_transpose2d(
-            weight, None, stride, output_padding, dilation, groups
-        )
-
-        # Gradient w.r.t weights of the Conv.
-        grad = grad.repeat(1, in_channels // groups, 1, 1)
-
-        grad = grad.view(grad.shape[0] * grad.shape[1], 1, grad.shape[2], grad.shape[3])
-
-        x = x.view(1, x.shape[0] * x.shape[1], x.shape[2], x.shape[3])
-
-        weight_grad = x.conv2d(
-            weight=grad,
-            bias=None,
-            dilation=stride,
-            padding=padding,
-            stride=dilation,
-            groups=in_channels * min_batch,
-        )
-
-        weight_grad = weight_grad.view(
-            min_batch,
-            weight_grad.shape[1] // min_batch,
-            weight_grad.shape[2],
-            weight_grad.shape[3],
-        )
-
-        weight_grad = (
-            weight_grad.sum(0)
-            .view(
-                in_channels // groups,
-                out_channels,
-                weight_grad.shape[2],
-                weight_grad.shape[3],
-            )
-            .transpose(0, 1)
-        )
-
-        weight_grad = weight_grad.narrow(2, 0, weight_size[1])
-        weight_grad = weight_grad.narrow(3, 0, weight_size[0])
-
-        return input_grad, weight_grad
+        pass
 
 
 class GradReshape(GradFunc):
@@ -638,8 +517,7 @@ class GradReshape(GradFunc):
         Returns:
             grad (MPCTensor): The gradients passed to the X node.
         """
-        shape = tuple(ctx["x_shape"])
-        return grad.reshape(shape)
+        pass
 
 
 class GradReLU(GradFunc):
@@ -671,9 +549,7 @@ class GradReLU(GradFunc):
         Returns:
             res_grad (MPCTensor): The gradient passed to the parent node
         """
-        mask = ctx["mask"]
-        res_grad = grad * mask
-        return res_grad
+        pass
 
 
 class GradMaxPool2D(GradFunc):
@@ -750,17 +626,7 @@ class GradMaxPool2D(GradFunc):
         Returns:
             grad (MPCTensor): The gradients passed to the X node.
         """
-        x_shape = ctx["x_shape"]
-        kernel_size = ctx["kernel_size"]
-        stride = ctx["stride"]
-        padding = ctx["padding"]
-        dilation = ctx["dilation"]
-        indices = ctx["indices"]
-
-        grad = sympc.module.nn.functional.max_pool2d_backward(
-            grad, x_shape, indices, kernel_size, stride, padding, dilation
-        )
-        return grad
+        pass
 
 
 def forward(

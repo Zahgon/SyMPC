@@ -201,46 +201,7 @@ class Falcon(metaclass=Protocol):
         Returns:
             ReplicatedSharedTensor : Result of the verification.
         """
-        session = get_session(z_sh.session_uuid)
-        ring_size = z_sh.ring_size
-
-        crypto_store = session.crypto_store
-        eps_shape = tuple(eps.shape)
-        delta_shape = tuple(delta.shape)
-
-        primitives = crypto_store.get_primitives_from_store(
-            f"beaver_{op_str}", eps_shape, delta_shape
-        )
-
-        a_share, b_share, c_share = primitives
-
-        op = ReplicatedSharedTensor.get_op(ring_size, op_str)
-
-        eps_delta = op(eps, delta, **kwargs)
-        eps_b = b_share.clone()
-        delta_a = a_share.clone()
-
-        # prevent re-encoding as the values are encoded.
-        # TODO: should be improved.
-        for i in range(2):
-            eps_b.shares[i] = op(eps, eps_b.shares[i])
-            delta_a.shares[i] = op(delta_a.shares[i], delta)
-
-        rst_share = c_share + delta_a + eps_b
-
-        if session.rank == 0:
-            rst_share.shares[0] = shares_sum(
-                [rst_share.shares[0], eps_delta], ring_size
-            )
-
-        if session.rank == 2:
-            rst_share.shares[1] = shares_sum(
-                [rst_share.shares[1], eps_delta], ring_size
-            )
-
-        result = z_sh - rst_share
-
-        return result
+        pass
 
     @staticmethod
     def falcon_mask(
@@ -256,17 +217,7 @@ class Falcon(metaclass=Protocol):
         Returns:
             values(Tuple[ReplicatedSharedTensor,ReplicatedSharedTensor]) : masked_values.
         """
-        session = get_session(x_sh.session_uuid)
-
-        crypto_store = session.crypto_store
-
-        primitives = crypto_store.get_primitives_from_store(
-            f"beaver_{op_str}", x_sh.shape, y_sh.shape, remove=False
-        )
-
-        a_sh, b_sh, _ = primitives
-
-        return x_sh - a_sh, y_sh - b_sh
+        pass
 
     @staticmethod
     def mul_malicious(
@@ -363,18 +314,7 @@ class Falcon(metaclass=Protocol):
         Returns:
             share (Torch.tensor): The masked local z share.
         """
-        # Parties calculate z value locally
-        session = get_session(x.session_uuid)
-        z_value = Falcon.multiplication_protocol(x, y, op_str, **kwargs)
-        shape = MPCTensor._get_shape(op_str, x.shape, y.shape)
-        przs_mask = session.przs_generate_random_share(
-            shape=shape, ring_size=str(x.ring_size)
-        )
-        # Add PRZS Mask to z  value
-        op = ReplicatedSharedTensor.get_op(x.ring_size, "add")
-        share = op(z_value, przs_mask.get_shares()[0])
-
-        return share
+        pass
 
     @staticmethod
     def multiplication_protocol(
@@ -421,39 +361,7 @@ class Falcon(metaclass=Protocol):
         Raises:
             ValueError: If the selector bit tensor is not of ring size "2".
         """
-        ring_size = int(b.share_ptrs[0].get_ring_size().get_copy())
-        shape = b.shape
-        if ring_size != 2:
-            raise ValueError(
-                f"Invalid {ring_size} for selector bit,must be of ring size 2"
-            )
-        if shape is None:
-            raise ValueError("The selector bit tensor must have a valid shape.")
-        session = x.session
-
-        # TODO: Should be made to generate with CryptoProvider in Preprocessing stage.
-        c_ptrs: List[ReplicatedSharedTensor] = []
-        for session_ptr in session.session_ptrs:
-            c_ptrs.append(
-                session_ptr.prrs_generate_random_share(
-                    shape=shape, ring_size=str(ring_size)
-                )
-            )
-
-        c = MPCTensor(shares=c_ptrs, session=session, shape=shape)  # bit random share
-        c_r = ABY3.bit_injection(
-            c, session, session.ring_size
-        )  # bit random share in session ring.
-
-        tensor_type = get_type_from_ring(session.ring_size)
-        mask = (b ^ c).reconstruct(decode=False).type(tensor_type)
-
-        d = (mask - (c_r * mask)) + (c_r * (mask ^ 1))
-
-        # Order placed carefully to prevent re-encoding,should not be changed.
-        z = x + (d * (y - x))
-
-        return z
+        pass
 
     @staticmethod
     def _random_prime_group(
@@ -478,21 +386,7 @@ class Falcon(metaclass=Protocol):
         We effectively try to sample a random number in range [1,p-1],discard the instances where
         it equals zero.
         """
-        while True:
-            ptr_list: List[ReplicatedSharedTensor] = []
-            for session_ptr in session.session_ptrs:
-                ptr = session_ptr.prrs_generate_random_share(
-                    shape=(), ring_size=str(PRIME_NUMBER)
-                ).resolve_pointer_type()
-                ptr = ptr.repeat(shape)
-                ptr_list.append(ptr)
-
-            m = MPCTensor(shares=ptr_list, session=session, shape=shape)
-
-            m_euler = m ** (PRIME_NUMBER - 1)
-
-            if (m_euler.reconstruct(decode=False) == 1).all():
-                return m
+        pass
 
     @staticmethod
     def private_compare(x: List[MPCTensor], r: torch.Tensor) -> MPCTensor:
@@ -511,45 +405,4 @@ class Falcon(metaclass=Protocol):
 
         (if (x>=r) returns 1 else returns 0)
         """
-        if not isinstance(x, list):
-            raise ValueError(f"Input shares for Private Compare: {x} must be a list")
-
-        if not isinstance(r, torch.Tensor):
-            raise ValueError(f"Value r:{r} must be a torch tensor for private compare")
-
-        shape = x[0].shape
-        session = x[0].session
-
-        ptr_list: List[ReplicatedSharedTensor] = [
-            session_ptr.prrs_generate_random_share(shape=shape, ring_size="2")
-            for session_ptr in session.session_ptrs
-        ]
-
-        beta_2 = MPCTensor(
-            shares=ptr_list, session=session, shape=shape
-        )  # shares of random bit
-        beta_p = ABY3.bit_injection(
-            beta_2, session, PRIME_NUMBER
-        )  # shares of random bit in Zp.
-        m = Falcon._random_prime_group(session, shape)
-
-        nr_shares = len(x)
-        u = [0] * nr_shares
-        c = [0] * nr_shares
-
-        w = 0
-
-        for i in range(len(x) - 1, -1, -1):
-            r_i = (r >> i) & 1  # bit at ith position
-            u[i] = (1 - 2 * beta_p) * (x[i] - r_i)
-            c[i] = u[i] + 1 + w
-            w += x[i] ^ r_i
-
-            d = m * math.prod(c)
-
-        d_val = d.reconstruct(decode=False)  # plaintext d.
-        d_val[d_val != 0] = 1  # making all non zero values as 1.
-
-        beta_prime = d_val
-
-        return beta_2 + beta_prime
+        pass

@@ -193,45 +193,7 @@ def helper_max_pool2d_reshape(
     Returns:
         The prepared share tensor (reshaped)
     """
-    session = get_session(x.session_uuid)
-    tensor = x.tensor.numpy()
-
-    padding = [(0, 0)] * len(tensor.shape[:-2]) + [
-        (padding[0], padding[0]),
-        (padding[1], padding[1]),
-    ]
-    tensor_type = session.tensor_type
-
-    padding_value = 0
-    if session.rank == 0:
-        # ATTENTION: Min value for max_pool2d that works -25
-        padding_value = -25
-
-    tensor = np.pad(tensor, padding, mode="constant", constant_values=padding_value)
-
-    output_shape = tensor.shape[:-2]
-    output_shape += (
-        (tensor.shape[-2] - kernel_size[0]) // stride[0] + 1,
-        (tensor.shape[-1] - kernel_size[1]) // stride[1] + 1,
-    )
-    output_shape += kernel_size
-
-    output_strides = tensor.strides[:-2]
-    output_strides += (stride[0] * tensor.strides[-2], stride[1] * tensor.strides[-1])
-    output_strides += tensor.strides[-2:]
-
-    window_view_share = torch.tensor(
-        np.lib.stride_tricks.as_strided(
-            tensor, shape=output_shape, strides=output_strides
-        ),
-        dtype=tensor_type,
-    )
-
-    window_view_share = window_view_share.reshape(-1, *kernel_size)
-
-    res_share = ShareTensor(config=x.config)
-    res_share.tensor = window_view_share
-    return res_share
+    pass
 
 
 def max_pool2d(
@@ -333,52 +295,7 @@ def max_pool2d_backward_helper(
         ValueError: if the input shape (taken into consideration the padding) is smaller than the
             kernel shape
     """
-    session = get_session(str(grads_share.session_uuid))
-
-    res_shape = input_shape[:-2]
-    res_shape += (input_shape[-2] + 2 * padding[0], input_shape[-1] + 2 * padding[1])
-
-    if res_shape[-2] < kernel_size[0] or res_shape[-1] < kernel_size[1]:
-        raise ValueError(
-            f"Kernel size ({kernel_size}) has more elements on an axis than "
-            f"input shape ({res_shape}) considering padding of {padding}"
-        )
-
-    tensor_type = session.tensor_type
-    tensor = torch.zeros(res_shape, dtype=tensor_type)
-
-    for i in range((res_shape[-2] - kernel_size[0]) // stride[0] + 1):
-        row_idx = i * stride[0]
-        for j in range((res_shape[-1] - kernel_size[1]) // stride[1] + 1):
-            col_idx = j * stride[1]
-            if len(res_shape) == 4:
-                tensor[
-                    :,
-                    :,
-                    row_idx : row_idx + kernel_size[0],
-                    col_idx : col_idx + kernel_size[1],
-                ] += grads_share.tensor[:, :, i, j]
-            else:
-                tensor[
-                    :,
-                    row_idx : row_idx + kernel_size[0],
-                    col_idx : col_idx + kernel_size[1],
-                ] += grads_share.tensor[:, i, j]
-
-    if len(res_shape) == 4:
-        tensor = tensor[
-            :, :, padding[0] : input_shape[-2], padding[1] : input_shape[-1]
-        ]
-    else:
-        tensor = tensor[
-            :,
-            padding[0] : res_shape[-2] - padding[0],
-            padding[1] : res_shape[-1] - padding[1],
-        ]
-    res = ShareTensor(config=grads_share.config)
-    res.tensor = tensor
-
-    return res
+    pass
 
 
 def max_pool2d_backward(
@@ -413,28 +330,4 @@ def max_pool2d_backward(
     Raises:
         ValueError: In case some of the values for the parameters are not supported
     """
-    kernel_size, stride, padding, dilation = _sanity_check_max_pool2d(
-        kernel_size, stride, padding, dilation
-    )
-    if len(grad.shape) != 4 and len(grad.shape) != 3:
-        raise ValueError(
-            f"Expected gradient to have 3/4 dimensions (4 with batch). Found {len(grad.shape)}"
-        )
-
-    if len(indices.shape) != len(grad.shape) + 2:
-        raise ValueError(
-            "Expected indices shape to have 2 extra dimensions because of "
-            f"(kernel_size, kernel_size), but has {len(indices.shape)}"
-        )
-
-    session = grad.session
-
-    mappings = grad.view(grad.shape + (1, 1)) * indices
-    args = [
-        [tuple(input_shape), grads_share, kernel_size, stride, padding]
-        for grads_share in mappings.share_ptrs
-    ]
-    shares = parallel_execution(max_pool2d_backward_helper, session.parties)(args)
-
-    res = MPCTensor(shares=shares, shape=input_shape, session=session)
-    return res
+    pass

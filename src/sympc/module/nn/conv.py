@@ -92,11 +92,7 @@ class Conv2d(SMPCModule):
         Raises:
             ValueError: If the attribute does not exist.
         """
-        for attr in attributes.keys():
-            if hasattr(self, attr):
-                setattr(self, attr, attributes[attr])
-            else:
-                raise ValueError(f"Attribute {attr} does not exist in SyMPC module.")
+        pass
 
     def share_state_dict(
         self,
@@ -110,46 +106,7 @@ class Conv2d(SMPCModule):
             additional_attributes (Dict[str, Any]): Attributes of conv apart from weights.
 
         """
-        bias = None
-        if ispointer(state_dict):
-
-            weight = state_dict["weight"].resolve_pointer_type()
-            if "bias" in weight.client.python.List(state_dict).get():
-                bias = state_dict["bias"].resolve_pointer_type()
-            shape = weight.client.python.Tuple(weight.shape)
-            shape = shape.get()
-
-        else:
-            weight = state_dict["weight"]
-            bias = state_dict.get("bias")
-            shape = state_dict["weight"].shape
-
-        if ispointer(additional_attributes):
-            self.set_additional_attributes(
-                additional_attributes.get().resolve_pointer_type()
-            )
-        else:
-            self.set_additional_attributes(additional_attributes)
-
-        # Weight shape (out_channel, in_channels/groups, kernel_size_w, kernel_size_h)
-        # we have groups == 1
-
-        (
-            self.out_channels,
-            self.in_channels,
-            kernel_size_w,
-            kernel_size_h,
-        ) = shape
-
-        self.kernel_size = (kernel_size_w, kernel_size_h)
-        self.weight = MPCTensor(secret=weight, session=self.session, shape=shape)
-        self._parameters = OrderedDict({"weight": self.weight})
-
-        if bias is not None:
-            self.bias = MPCTensor(
-                secret=bias, session=self.session, shape=(self.out_channels,)
-            )
-            self._parameters["bias"] = self.bias
+        pass
 
     def parameters(self, recurse: bool = False) -> MPCTensor:
         """Get the parameters of the Linear module.
@@ -160,8 +117,7 @@ class Conv2d(SMPCModule):
         Yields:
             Each parameter of the module
         """
-        for param in self._parameters.values():
-            yield param
+        pass
 
     def reconstruct_state_dict(self) -> Dict[str, Any]:
         """Reconstruct the shared state dict.

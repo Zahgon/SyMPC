@@ -72,7 +72,7 @@ def parallel_execution(
         Args:
             event_loop: The event loop.
         """
-        asyncio.set_event_loop(event_loop)
+        pass
 
     @functools.wraps(fn)
     def wrapper(
@@ -88,41 +88,6 @@ def parallel_execution(
         Returns:
             List[Any]: Results from the parties
         """
-        executor: Union[Type[ProcessPoolExecutor], Type[ThreadPoolExecutor]]
-        if cpu_bound:
-            executor = ProcessPoolExecutor
-        else:
-            executor = ThreadPoolExecutor
-
-        # Each party has a list of args and a dictionary of kwargs
-        nr_parties = len(args)
-
-        if args is None:
-            args = [[] for i in range(nr_parties)]
-
-        if kwargs is None:
-            kwargs = {}
-
-        if parties:
-            func_name = f"{fn.__module__}.{fn.__qualname__}"
-            attr_getter = operator.attrgetter(func_name)
-            funcs = [attr_getter(party) for party in parties]
-        else:
-            funcs = list(repeat(fn, nr_parties))
-
-        futures = []
-        loop = asyncio.get_event_loop()
-
-        with executor(
-            max_workers=nr_parties, initializer=initializer, initargs=(loop,)
-        ) as executor:
-            for i in range(nr_parties):
-                _args = args[i]
-                _kwargs = kwargs
-                futures.append(executor.submit(funcs[i], *_args, **_kwargs))
-
-        local_shares = [f.result() for f in futures]
-
-        return local_shares
+        pass
 
     return wrapper

@@ -109,17 +109,7 @@ def spdz_mask(
     Returns:
         Tuple[ShareTensor, ShareTensor]
     """
-    session = get_session(x_sh.session_uuid)
-
-    crypto_store = session.crypto_store
-
-    primitives = crypto_store.get_primitives_from_store(
-        f"beaver_{op_str}", x_sh.shape, y_sh.shape, remove=False
-    )
-
-    a_sh, b_sh, _ = primitives
-
-    return x_sh - a_sh, y_sh - b_sh
+    pass
 
 
 def mul_parties(
@@ -137,45 +127,7 @@ def mul_parties(
     Returns:
         ShareTensor: Shared result of the division.
     """
-    session = get_session(session_uuid_str)
-
-    crypto_store = session.crypto_store
-    eps_shape = tuple(eps.shape)
-    delta_shape = tuple(delta.shape)
-
-    primitives = crypto_store.get_primitives_from_store(
-        f"beaver_{op_str}", eps_shape, delta_shape
-    )
-
-    a_share, b_share, c_share = primitives
-
-    if op_str in ["conv2d", "conv_transpose2d"]:
-        op = getattr(torch, op_str)
-    else:
-        op = getattr(operator, op_str)
-
-    eps_b = op(eps, b_share.tensor, **kwargs)
-    delta_a = op(a_share.tensor, delta, **kwargs)
-
-    share_tensor = c_share.tensor + eps_b + delta_a
-    if session.rank == 0:
-        eps_delta = op(eps, delta, **kwargs)
-        share_tensor += eps_delta
-
-    # Convert to our tensor type
-    share_tensor = share_tensor.type(session.tensor_type)
-
-    share = ShareTensor(session_uuid=UUID(session_uuid_str), config=session.config)
-    share.tensor = share_tensor
-
-    # Ideally this should stay in the MPCTensor
-    # Step 1. Do spdz_mul
-    # Step 2. Divide by scale
-    # This is done here to reduce one round of communication
-    if session.nr_parties == 2:
-        share.tensor //= share.fp_encoder.scale
-
-    return share
+    pass
 
 
 def public_divide(x: MPCTensor, y: Union[torch.Tensor, int]) -> MPCTensor:
@@ -261,16 +213,4 @@ def div_wraps(
     Returns:
         ShareTensor representing the number of wraparounds
     """
-    session = get_session(r_share.session_uuid)
-
-    beta_xr = count_wraps([x_share.tensor, r_share.tensor])
-    theta_x = ShareTensor(config=Config(encoder_precision=0))
-    theta_x.tensor = beta_xr - theta_r.tensor
-
-    if session.rank == 0:
-        theta_z = count_wraps(z_shares)
-        theta_x.tensor += theta_z
-
-    x_share.tensor //= y
-
-    return theta_x
+    pass

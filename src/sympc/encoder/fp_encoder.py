@@ -53,13 +53,7 @@ class FixedPointEncoder:
         Returns:
             torch.LongTensor: encoded value
         """
-        if not isinstance(value, torch.Tensor):
-            value = torch.tensor(data=[value])
-
-        # Use the largest type
-        long_value = (value * self._scale).long()
-
-        return long_value
+        pass
 
     def decode(self, value: Union[int, torch.Tensor]) -> torch.Tensor:
         """Decode a value using the FixedPoint Encoder.
@@ -98,13 +92,8 @@ class FixedPointEncoder:
         Returns:
             int: precision.
         """
-        return self._precision
+        pass
 
-    @precision.setter
-    def precision(self, precision: int) -> None:
-
-        self._precision = precision
-        self._scale = self._base ** precision
 
     @property
     def base(self) -> int:  # noqa
@@ -113,13 +102,8 @@ class FixedPointEncoder:
         Returns:
             int: base
         """
-        return self._base
+        pass
 
-    @base.setter
-    def base(self, base: int) -> None:
-
-        self._base = base
-        self._scale = base ** self._precision
 
     @property
     def scale(self) -> int:
@@ -128,7 +112,7 @@ class FixedPointEncoder:
         Returns:
             int: the scale.
         """
-        return self._scale
+        pass
 
     def __str__(self) -> str:
         """Representation.

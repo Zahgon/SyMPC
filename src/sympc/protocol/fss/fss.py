@@ -61,18 +61,7 @@ def mask_builder(
     Returns:
         ShareTensor: share of the masked input
     """
-    x = x1 - x2
-
-    keys = session.crypto_store.get_primitives_from_store(
-        f"fss_{op}", nr_instances=x.numel(), remove=False
-    )
-
-    n_bytes = n // 8  # keys contains bytes not bits
-    alpha = np.frombuffer(np.ascontiguousarray(keys[:, 0:n_bytes]), dtype=np.uint32)
-
-    x.tensor += th.tensor(alpha.astype(np.int64)).reshape(x.shape)
-
-    return x
+    pass
 
 
 # share level
@@ -89,30 +78,7 @@ def evaluate(session: Session, b, x_masked, op, dtype="long") -> ShareTensor:
     Returns:
         ShareTensor: A share of the result of the FSS protocol.
     """
-    numel = x_masked.numel()
-    keys = session.crypto_store.get_primitives_from_store(
-        f"fss_{op}", nr_instances=numel, remove=True
-    )
-
-    b = b.numpy().item()
-    original_shape = x_masked.shape
-    x_masked = x_masked.numpy().reshape(-1)
-
-    if op == "eq":
-        flat_result = dpf.eval(b, x_masked, keys)
-    elif op == "comp":
-        flat_result = dif.eval(b, x_masked, keys)
-
-    result_share = flat_result.astype(np.int32).astype(np.int64).reshape(original_shape)
-
-    dtype_options = {None: th.long, "int": th.int32, "long": th.long}
-    result = th.tensor(result_share, dtype=dtype_options[dtype])
-
-    share_result = ShareTensor(
-        data=result, session_uuid=session.uuid, config=session.config
-    )
-
-    return share_result
+    pass
 
 
 def fss_op(x1: MPCTensor, x2: MPCTensor, op="eq") -> MPCTensor:
@@ -212,7 +178,7 @@ class FSS(metaclass=Protocol):
         Returns:
             MPCTensor: Shares of the equality.
         """
-        return fss_op(x1, x2, "eq")
+        pass
 
     @staticmethod
     def le(x1: MPCTensor, x2: MPCTensor) -> MPCTensor:
@@ -307,16 +273,7 @@ def _add_primitive(
         store (Dict[Any,Any]): the crypto store
         primitives (Iterable[Any]): the primitives to add to the store
     """
-    _ensure_fss_store(store)
-    current_primitives = store[op]
-
-    primitives = np.array(primitives)
-
-    if len(current_primitives) == 0 or len(current_primitives[0]) == 0:
-        store[op] = [primitives]
-    else:
-        # This branch never happens with on-the-fly primitives
-        current_primitives.append(primitives)
+    pass
 
 
 def _get_primitive(
@@ -344,24 +301,12 @@ def _get_primitive(
         )
 
 
-@register_primitive_generator("fss_eq")
-def generate_primitive(n_values: int) -> List[Any]:  # noqa
-    return _generate_primitive("eq", n_values)
 
 
-@register_primitive_generator("fss_comp")
-def generate_primitive(n_values: int) -> List[Any]:  # noqa
-    return _generate_primitive("comp", n_values)
 
 
-@register_primitive_store_add("fss_eq")
-def add_primitive(store: Dict[Any, Any], primitives: Iterable[Any]) -> None:  # noqa
-    return _add_primitive("fss_eq", store, primitives)
 
 
-@register_primitive_store_add("fss_comp")
-def add_primitive(store: Dict[Any, Any], primitives: Iterable[Any]):  # noqa
-    return _add_primitive("fss_comp", store, primitives)
 
 
 @register_primitive_store_get("fss_eq")
